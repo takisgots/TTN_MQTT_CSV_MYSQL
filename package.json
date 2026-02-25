@@ -1,0 +1,12 @@
+{
+    "name": "TTN_MQTT_CSV_MYSQL",
+    "description": "TTN MQTT server to  NodeRed MQTT client storing to csv and database",
+    "version": "0.0.1",
+    "dependencies": {},
+    "node-red": {
+        "settings": {
+            "flowFile": "flows.json",
+            "credentialsFile": "flows_cred.json"
+        }
+    }
+}
