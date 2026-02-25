@@ -1,1 +1,403 @@
-[]
+[
+    {
+        "id": "a6e8139129254dfa",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "eeb0cfd216e7360e",
+        "type": "mqtt-broker",
+        "name": "My Private Lorawan",
+        "broker": "192.168.2.11",
+        "port": "1883",
+        "tls": "",
+        "clientid": "node-red-vclient-priv",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "446f428c3c5feeb5",
+        "type": "mqtt-broker",
+        "name": "",
+        "broker": "eu1.cloud.thethings.network",
+        "port": "8883",
+        "tls": "",
+        "clientid": "noderedclient",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "3",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "a90417723433ad41",
+        "type": "MySQLdatabase",
+        "name": "TTN MQTT DATA",
+        "host": "127.0.0.1",
+        "port": "3306",
+        "db": "loradata",
+        "tz": "+02:00",
+        "charset": "UTF8"
+    },
+    {
+        "id": "b20d26768f8c2a09",
+        "type": "debug",
+        "z": "a6e8139129254dfa",
+        "name": "debug 13",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "d0a05a14fbcbcaeb",
+        "type": "function",
+        "z": "a6e8139129254dfa",
+        "name": "function 5",
+        "func": "let data = msg.payload;\n\n// --- SAFE EXTRACTION BLOCKS (Emulating Python's .get()) ---\nlet ids = data.end_device_ids || {};\nlet appIds = ids.application_ids || {};\nlet uplink = data.uplink_message || {};\nlet decoded = uplink.decoded_payload || {};\nlet rxList = uplink.rx_metadata || [{}];\nlet rx = rxList[0] || {};\nlet settings = uplink.settings || {};\nlet lora = (settings.data_rate && settings.data_rate.lora) ? settings.data_rate.lora : {};\n\n// --- 1. HANDLING AIRTIME ---\nlet rawAirtime = uplink.consumed_airtime || \"0\";\nlet cleanAirtime = 0.0;\nif (typeof rawAirtime === 'string') {\n\tcleanAirtime = parseFloat(rawAirtime.replace(\"s\", \"\")) || 0.0;\n} else {\n\tcleanAirtime = parseFloat(rawAirtime) || 0.0;\n}\n\n// --- 2. HANDLING LAT/LON PRECISION ---\nlet rawLat = decoded.lat !== undefined ? decoded.lat : 0;\nlet rawLon = decoded.lon !== undefined ? decoded.lon : 0;\nlet finalLat = rawLat / 1000000.0;\nlet finalLon = rawLon / 1000000.0;\n\n// --- 3. GENERATE TIMESTAMP (Format: YYYY-MM-DD HH:MM:SS) ---\nlet now = new Date();\nlet pad = (n) => n < 10 ? '0' + n : n;\nlet timestamp = now.getFullYear() + '-' +\n\tpad(now.getMonth() + 1) + '-' +\n\tpad(now.getDate()) + ' ' +\n\tpad(now.getHours()) + ':' +\n\tpad(now.getMinutes()) + ':' +\n\tpad(now.getSeconds());\n\n// --- 4. BUILD RECORD (STRICT KEY MATCH WITH PYTHON APP) ---\nmsg.payload = {\n\ttimestamp: timestamp,\n\tapplication_id: appIds.application_id || \"unknown\",\n\tf_port: uplink.f_port || 0,\n\tdevice_id: ids.device_id || \"unknown\",\n\tdev_eui: ids.dev_eui || \"unknown\",\n\tlat: finalLat,\n\tlon: finalLon,\n\talt: decoded.alt !== undefined ? decoded.alt : 0,\n\tsats: decoded.sats !== undefined ? decoded.sats : 0,\n\thdop: decoded.hdop !== undefined ? decoded.hdop : 0,\n\trssi: rx.rssi !== undefined ? rx.rssi : -100,\n\tsnr: rx.snr !== undefined ? rx.snr : 0,\n\tfcnt: uplink.f_cnt !== undefined ? uplink.f_cnt : 0,\n\tsf: lora.spreading_factor !== undefined ? lora.spreading_factor : 7,\n\tbandwidth: lora.bandwidth !== undefined ? lora.bandwidth : 0,\n\tfrequency: settings.frequency !== undefined ? settings.frequency : 0,\n\tchannel: rx.channel_index !== undefined ? rx.channel_index : 0,\n\tgateway_id: (rx.gateway_ids && rx.gateway_ids.gateway_id) ? rx.gateway_ids.gateway_id : \"unknown\",\n\tconsumed_airtime: cleanAirtime,\n\tvalue1: decoded.value1 !== undefined ? decoded.value1 : 0,\n\tvalue2: decoded.value2 !== undefined ? decoded.value2 : 0\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 340,
+        "wires": [
+            [
+                "b20d26768f8c2a09",
+                "c8e58079c2a5334e",
+                "7177a2c9e003d678"
+            ]
+        ]
+    },
+    {
+        "id": "5a4eb1d84ec07b09",
+        "type": "debug",
+        "z": "a6e8139129254dfa",
+        "name": "debug 14",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 340,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "c8e58079c2a5334e",
+        "type": "function",
+        "z": "a6e8139129254dfa",
+        "name": "function 6",
+        "func": "//let data = msg.payload;\n\n// Note: Added dev_eui, f_port, and frequency to the list\n//let query = `\n//  INSERT INTO device_telemetry (\n//    deviceId, dev_eui, applicationId, f_port, \n//    sats, lat, lon, alt,\n//    hdop, value1, value2, rssi, snr,\n//    gatewayId, bandwidth, spreadingFactor, frequency, channelindex, consumedairtime\n//  ) VALUES (\n//    '${data.deviceId}', '${data.dev_eui}', '${data.applicationId}', ${data.f_port},\n//    ${data.sats}, ${data.lat}, ${data.lon}, ${data.alt}, \n//    ${data.hdop}, ${data.value1}, ${data.value2}, ${data.rssi}, ${data.snr}, \n//    '${data.gatewayId}', ${data.bandwidth}, ${data.spreadingFactor}, '${data.frequency}', \n//    ${data.channelindex}, '${data.consumedairtime}'\n//  )\n//`;\n\n//msg.topic = query;\n//return msg;\n\n//let data = msg.payload;\n\n//msg.topic = `INSERT INTO device_telemetry (\n//    deviceId, dev_eui, applicationId, f_port, \n//    sats, lat, lon, alt,\n//    hdop, value1, value2, rssi, snr,\n//    gatewayId, bandwidth, spreadingFactor, frequency, channelindex, consumedairtime\n//  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;\n\n// The MySQL node will automatically turn undefined into NULL safely here\n//msg.payload = [\n//    data.deviceId, data.dev_eui, data.applicationId, data.f_port,\n//    data.sats, data.lat, data.lon, data.alt,\n//    data.hdop, data.value1, data.value2, data.rssi, data.snr,\n//    data.gatewayId, data.bandwidth, data.spreadingFactor, data.frequency, \n//    data.channelindex, data.consumedairtime\n//];\n\n//return msg;\n\n// Grab the formatted data object from the previous node\nlet data = msg.payload;\n\n// --- 1. THE SQL QUERY ---\n// The '?' symbols act as secure placeholders for your data\nmsg.topic = \"INSERT INTO device_telemetry (timestamp, application_id, f_port, device_id, dev_eui, lat, lon, alt, sats, hdop, rssi, snr, fcnt, sf, bandwidth, frequency, channel, gateway_id, consumed_airtime, value1, value2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);\";\n\n// --- 2. THE VALUE ARRAY ---\n// These must be in the exact same order as the columns above\nmsg.payload = [\n  data.timestamp,\n  data.application_id,\n  data.f_port,\n  data.device_id,\n  data.dev_eui,\n  data.lat,\n  data.lon,\n  data.alt,\n  data.sats,\n  data.hdop,\n  data.rssi,\n  data.snr,\n  data.fcnt,\n  data.sf,\n  data.bandwidth,\n  data.frequency,\n  data.channel,\n  data.gateway_id,\n  data.consumed_airtime,\n  data.value1,\n  data.value2\n];\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 420,
+        "wires": [
+            [
+                "75ddf413a7648365",
+                "1377781dc8725dce"
+            ]
+        ]
+    },
+    {
+        "id": "9f631c739aff7630",
+        "type": "mqtt in",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "topic": "v3/myprivatelorawanapp/devices/+/up",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "eeb0cfd216e7360e",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 230,
+        "y": 140,
+        "wires": [
+            [
+                "5a4eb1d84ec07b09"
+            ]
+        ]
+    },
+    {
+        "id": "1377781dc8725dce",
+        "type": "debug",
+        "z": "a6e8139129254dfa",
+        "name": "debug 8",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 980,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "7177a2c9e003d678",
+        "type": "csv",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "spec": "rfc",
+        "sep": ",",
+        "hdrin": "",
+        "hdrout": "none",
+        "multi": "one",
+        "ret": "\\r\\n",
+        "temp": "timestamp,application_id,f_port,device_id,dev_eui,lat,lon,alt,sats,hdop,rssi,snr,fcnt,sf,bandwidth,frequency,channel,gateway_id,consumed_airtime,value1,value2",
+        "skip": "0",
+        "strings": true,
+        "include_empty_strings": "",
+        "include_null_values": "",
+        "x": 790,
+        "y": 340,
+        "wires": [
+            [
+                "da36743cc8cefd74"
+            ]
+        ]
+    },
+    {
+        "id": "da36743cc8cefd74",
+        "type": "file",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "filename": "C:\\Users\\panos\\Documents\\nodered\\data.csv",
+        "filenameType": "str",
+        "appendNewline": true,
+        "createDir": true,
+        "overwriteFile": "false",
+        "encoding": "none",
+        "x": 1150,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "86a399ea0631abd2",
+        "type": "function",
+        "z": "a6e8139129254dfa",
+        "name": "function 7",
+        "func": "let data = msg.payload;\n\n// --- SAFE EXTRACTION BLOCKS (Emulating Python's .get()) ---\nlet ids = data.end_device_ids || {};\nlet appIds = ids.application_ids || {};\nlet uplink = data.uplink_message || {};\nlet decoded = uplink.decoded_payload || {};\nlet rxList = uplink.rx_metadata || [{}];\nlet rx = rxList[0] || {};\nlet settings = uplink.settings || {};\nlet lora = (settings.data_rate && settings.data_rate.lora) ? settings.data_rate.lora : {};\n\n// --- 1. HANDLING AIRTIME ---\nlet rawAirtime = uplink.consumed_airtime || \"0\";\nlet cleanAirtime = 0.0;\nif (typeof rawAirtime === 'string') {\n\tcleanAirtime = parseFloat(rawAirtime.replace(\"s\", \"\")) || 0.0;\n} else {\n\tcleanAirtime = parseFloat(rawAirtime) || 0.0;\n}\n\n// --- 2. HANDLING LAT/LON PRECISION ---\n// Extracted as raw integers without division\nlet rawLat = decoded.lat !== undefined ? decoded.lat : 0;\nlet rawLon = decoded.lon !== undefined ? decoded.lon : 0;\n\n// --- 3. GENERATE TIMESTAMP (Format: YYYY-MM-DD HH:MM:SS) ---\nlet now = new Date();\nlet pad = (n) => n < 10 ? '0' + n : n;\nlet timestamp = now.getFullYear() + '-' +\n\tpad(now.getMonth() + 1) + '-' +\n\tpad(now.getDate()) + ' ' +\n\tpad(now.getHours()) + ':' +\n\tpad(now.getMinutes()) + ':' +\n\tpad(now.getSeconds());\n\n// --- 4. BUILD RECORD (STRICT KEY MATCH WITH PYTHON APP) ---\nmsg.payload = {\n\ttimestamp: timestamp,\n\tapplication_id: appIds.application_id || \"unknown\",\n\tf_port: uplink.f_port || 0,\n\tdevice_id: ids.device_id || \"unknown\",\n\tdev_eui: ids.dev_eui || \"unknown\",\n\tlat: rawLat,\n\tlon: rawLon,\n\talt: decoded.alt !== undefined ? decoded.alt : 0,\n\tsats: decoded.sats !== undefined ? decoded.sats : 0,\n\thdop: decoded.hdop !== undefined ? decoded.hdop : 0,\n\trssi: rx.rssi !== undefined ? rx.rssi : -100,\n\tsnr: rx.snr !== undefined ? rx.snr : 0,\n\tfcnt: uplink.f_cnt !== undefined ? uplink.f_cnt : 0,\n\tsf: lora.spreading_factor !== undefined ? lora.spreading_factor : 7,\n\tbandwidth: lora.bandwidth !== undefined ? lora.bandwidth : 0,\n\tfrequency: settings.frequency !== undefined ? settings.frequency : 0,\n\tchannel: rx.channel_index !== undefined ? rx.channel_index : 0,\n\tgateway_id: (rx.gateway_ids && rx.gateway_ids.gateway_id) ? rx.gateway_ids.gateway_id : \"unknown\",\n\tconsumed_airtime: cleanAirtime,\n\tvalue1: decoded.value1 !== undefined ? decoded.value1 : 0,\n\tvalue2: decoded.value2 !== undefined ? decoded.value2 : 0\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 220,
+        "wires": [
+            [
+                "08321544df7f4621",
+                "a1d82fdd5d3f47b7",
+                "4f5033d3279f1cd0"
+            ]
+        ]
+    },
+    {
+        "id": "08321544df7f4621",
+        "type": "function",
+        "z": "a6e8139129254dfa",
+        "name": "function 8",
+        "func": "//let data = msg.payload;\n\n// Note: Added dev_eui, f_port, and frequency to the list\n//let query = `\n//  INSERT INTO device_telemetry (\n//    deviceId, dev_eui, applicationId, f_port, \n//    sats, lat, lon, alt,\n//    hdop, value1, value2, rssi, snr,\n//    gatewayId, bandwidth, spreadingFactor, frequency, channelindex, consumedairtime\n//  ) VALUES (\n//    '${data.deviceId}', '${data.dev_eui}', '${data.applicationId}', ${data.f_port},\n//    ${data.sats}, ${data.lat}, ${data.lon}, ${data.alt}, \n//    ${data.hdop}, ${data.value1}, ${data.value2}, ${data.rssi}, ${data.snr}, \n//    '${data.gatewayId}', ${data.bandwidth}, ${data.spreadingFactor}, '${data.frequency}', \n//    ${data.channelindex}, '${data.consumedairtime}'\n//  )\n//`;\n\n//msg.topic = query;\n//return msg;\n\n//let data = msg.payload;\n\n//msg.topic = `INSERT INTO device_telemetry (\n//    deviceId, dev_eui, applicationId, f_port, \n//    sats, lat, lon, alt,\n//    hdop, value1, value2, rssi, snr,\n//    gatewayId, bandwidth, spreadingFactor, frequency, channelindex, consumedairtime\n//  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;\n\n// The MySQL node will automatically turn undefined into NULL safely here\n//msg.payload = [\n//    data.deviceId, data.dev_eui, data.applicationId, data.f_port,\n//    data.sats, data.lat, data.lon, data.alt,\n//    data.hdop, data.value1, data.value2, data.rssi, data.snr,\n//    data.gatewayId, data.bandwidth, data.spreadingFactor, data.frequency, \n//    data.channelindex, data.consumedairtime\n//];\n\n//return msg;\n\n// Grab the formatted data object from the previous node\nlet data = msg.payload;\n\n// --- 1. THE SQL QUERY ---\n// The '?' symbols act as secure placeholders for your data\nmsg.topic = \"INSERT INTO device_telemetry_int (timestamp, application_id, f_port, device_id, dev_eui, lat, lon, alt, sats, hdop, rssi, snr, fcnt, sf, bandwidth, frequency, channel, gateway_id, consumed_airtime, value1, value2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);\";\n\n// --- 2. THE VALUE ARRAY ---\n// These must be in the exact same order as the columns above\nmsg.payload = [\n  data.timestamp,\n  data.application_id,\n  data.f_port,\n  data.device_id,\n  data.dev_eui,\n  data.lat,\n  data.lon,\n  data.alt,\n  data.sats,\n  data.hdop,\n  data.rssi,\n  data.snr,\n  data.fcnt,\n  data.sf,\n  data.bandwidth,\n  data.frequency,\n  data.channel,\n  data.gateway_id,\n  data.consumed_airtime,\n  data.value1,\n  data.value2\n];\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 220,
+        "wires": [
+            [
+                "4e6c0f0983ac4d5f"
+            ]
+        ]
+    },
+    {
+        "id": "34cf0268077f7c26",
+        "type": "file",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "filename": "C:\\Users\\panos\\Documents\\nodered\\dataint.csv",
+        "filenameType": "str",
+        "appendNewline": true,
+        "createDir": false,
+        "overwriteFile": "false",
+        "encoding": "none",
+        "x": 1160,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "a1d82fdd5d3f47b7",
+        "type": "csv",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "spec": "rfc",
+        "sep": ",",
+        "hdrin": "",
+        "hdrout": "none",
+        "multi": "one",
+        "ret": "\\r\\n",
+        "temp": "timestamp,application_id,f_port,device_id,dev_eui,lat,lon,alt,sats,hdop,rssi,snr,fcnt,sf,bandwidth,frequency,channel,gateway_id,consumed_airtime,value1,value2",
+        "skip": "0",
+        "strings": true,
+        "include_empty_strings": "",
+        "include_null_values": "",
+        "x": 790,
+        "y": 160,
+        "wires": [
+            [
+                "34cf0268077f7c26"
+            ]
+        ]
+    },
+    {
+        "id": "5e952b78e8a6f6e3",
+        "type": "mqtt in",
+        "z": "a6e8139129254dfa",
+        "name": "",
+        "topic": "v3/panostestapp@ttn/devices/+/up",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "446f428c3c5feeb5",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 220,
+        "y": 340,
+        "wires": [
+            [
+                "d0a05a14fbcbcaeb",
+                "86a399ea0631abd2",
+                "e37de73eeaa8ba5b"
+            ]
+        ]
+    },
+    {
+        "id": "e37de73eeaa8ba5b",
+        "type": "debug",
+        "z": "a6e8139129254dfa",
+        "name": "debug 9",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 300,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "4f5033d3279f1cd0",
+        "type": "debug",
+        "z": "a6e8139129254dfa",
+        "name": "debug 10",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "75ddf413a7648365",
+        "type": "mysql",
+        "z": "a6e8139129254dfa",
+        "mydb": "a90417723433ad41",
+        "name": "MyXamppDatabase",
+        "x": 1150,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "4e6c0f0983ac4d5f",
+        "type": "mysql",
+        "z": "a6e8139129254dfa",
+        "mydb": "a90417723433ad41",
+        "name": "MyXamppDatabase",
+        "x": 1150,
+        "y": 220,
+        "wires": [
+            []
+        ]
+    }
+]
