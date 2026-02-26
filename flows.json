@@ -175,7 +175,9 @@
         "y": 140,
         "wires": [
             [
-                "5a4eb1d84ec07b09"
+                "5a4eb1d84ec07b09",
+                "86a399ea0631abd2",
+                "d0a05a14fbcbcaeb"
             ]
         ]
     },
@@ -286,7 +288,7 @@
         "filename": "C:\\Users\\panos\\Documents\\nodered\\dataint.csv",
         "filenameType": "str",
         "appendNewline": true,
-        "createDir": false,
+        "createDir": true,
         "overwriteFile": "false",
         "encoding": "none",
         "x": 1160,
@@ -336,8 +338,6 @@
         "y": 340,
         "wires": [
             [
-                "d0a05a14fbcbcaeb",
-                "86a399ea0631abd2",
                 "e37de73eeaa8ba5b"
             ]
         ]
